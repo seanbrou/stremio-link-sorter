@@ -6,10 +6,13 @@ export interface ProviderConfig {
   priority: number; // 1 = highest
 }
 
+export type LLMProvider = 'gemini' | 'openrouter' | 'openai' | 'anthropic';
+
 export interface LLMConfig {
   enabled: boolean;
   apiKey: string;
   model: string;
+  provider: LLMProvider;
 }
 
 export interface DebridConfig {
@@ -55,6 +58,8 @@ export interface ScoredStream extends StreamObject {
   _flags: string[];
   _cached: boolean;
   _cachedOn: string[];
+  _resolvedUrl?: string;
+  _resolvedVia?: string;
 }
 
 export interface LLMResult {
@@ -122,6 +127,7 @@ export const DEFAULT_CONFIG: SorterConfig = {
     enabled: false,
     apiKey: '',
     model: 'gemini-2.0-flash-lite',
+    provider: 'gemini',
   },
   debrid: {
     prioritizeCached: true,

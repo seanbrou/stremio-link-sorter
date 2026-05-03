@@ -1,47 +1,127 @@
-# StreamSorter
+# StreamSorter v2.1
 
-**The intelligent Stremio stream sorter.** Merges streams from Torrentio, TorBox, Debridio (and any Stremio stream add-on) into one ranked list — sorted by quality, language, codec, seeds, and more.
+**The best Stremio link sorter ever.** Aggregates Torrentio, TorBox, Debridio (and any Stremio stream add-on) into one intelligent, ranked list — with real debrid cache verification, automatic stream resolution, and optional multi-LLM AI selection.
 
 ## Features
 
-- 🔀 **Multi-provider merge** — combine Torrentio, TorBox, Debridio into one ranked feed
-- 🧠 **Deterministic scoring** — quality (4K > 1080p > 720p), source (REMUX > BluRay > WEB-DL), codec, HDR, seeds, language match
-- 🤖 **AI verification (optional)** — Gemini-powered fake stream detection, dead torrent flagging, language mismatch detection
-- ⚡ **Debrid-aware** — prioritizes RD+/TB+ cached streams automatically
-- 🎯 **Deduplication** — removes duplicates by infoHash/URL
-- 🔧 **Full web config** — pick providers, qualities, languages, exclusions
-- 📱 **One-click install** — QR code, Stremio Web, and app deep links
+- 🔀 **Multi-provider merge** — Torrentio, TorBox, Debridio, Comet, MediaFusion, AIOStreams, or any custom add-on
+- 🧠 **Deterministic scoring** — quality (4K > 1080p > 720p), source (REMUX > BluRay > WEB-DL), codec, HDR, seeds, language match, file size sanity
+- 🤖 **Multi-LLM AI** — Gemini, OpenRouter, OpenAI, Anthropic. Reranks streams or picks THE single best stream (Smart Pick)
+- ⚡ **Real debrid cache verification** — batch-checks Real-Debrid and TorBox APIs for instant availability (+180 bonus)
+- 🎬 **Automatic stream resolution** — converts cached infoHashes into direct playable URLs via RD/TorBox APIs (+200 bonus). No torrenting needed
+- 💾 **Response caching** — 5-min TTL, avoids hammering providers
+- 🎯 **Smart Pick** — AI selects the ONE best stream. See 👑 BEST in Stremio. Zero decisions
+- 🔧 **Full web config** — pick providers, qualities, languages, codecs, exclusions, LLM provider, debrid keys
+- 📱 **One-click install** — Stremio Web, app deep link, QR code
 
 ## How It Works
 
-1. Configure your providers (Torrentio, TorBox, Debridio manifest URLs)
-2. Set your preferences (quality, language, codec order)
-3. Optionally add a Gemini API key for AI stream verification
-4. Copy the generated install URL → add to Stremio
-5. StreamSorter merges, scores, and sorts all streams every time you select content
+```
+1. You select a movie/show in Stremio
+2. StreamSorter fetches streams from ALL your configured providers in parallel
+3. Checks Real-Debrid + TorBox cache for every infoHash
+4. Scores all streams with 20+ factors (quality, source, codec, seeds, cache, size...)
+5. Resolves top cached streams to direct playable URLs
+6. [Optional] AI reranks or picks the single best stream
+7. Returns sorted, scored results to Stremio
+```
 
-## Scoring
+## Scoring System
 
-Streams are scored on a 0-600+ point scale:
-- **Quality match**: 4K=300, 1080p=200, 720p=120
-- **Source**: REMUX+100, BluRay+90, WEB-DL+70, CAM-200
-- **Codec**: AV1+80, HEVC+60, x264+35
-- **Language**: exact match+80, multi-audio+100, wrong-100
-- **Seeds**: 100++40, 0 seeds-50
-- **Cached (debrid)**: +150
-- **Provider priority** (your order matters)
+| Factor | Max Bonus | Notes |
+|--------|-----------|-------|
+| Quality match | +300 | 4K preferred > 1080p > 720p |
+| Source type | +100 | REMUX > BluRay > WEB-DL |
+| Debrid cached | +180 | Verified via real API calls |
+| Direct URL resolved | +200 | Converted to playable link |
+| Language match | +100 | Multi-audio gets +100 |
+| Codec | +80 | AV1 > HEVC > x264 |
+| HDR | +60 | DV > HDR10+ > HDR10 |
+| Seeds | +40 | 100+ seeds gets +40 |
+| Provider priority | +50 | Based on your ranking |
 
-Optional Gemini LLM adds another layer of intelligence to catch mislabeled/fake streams.
+**Penalties**: CAM/TS (-200), dead torrents (-50), language mismatch (-100), fake quality (-100)
 
-## Development
+## LLM Providers
 
+| Provider | Default Model | Cost | Best For |
+|----------|--------------|------|----------|
+| **Gemini** | gemini-2.0-flash-lite | Free tier | Fast, free, good enough |
+| **OpenRouter** | google/gemini-2.0-flash-lite | Pay per use | Any model, flexible |
+| **OpenAI** | gpt-4o-mini | Cheap | Best accuracy |
+| **Anthropic** | claude-3-haiku | Cheap | Nuanced evaluation |
+
+## Debrid Services
+
+| Service | Cache Check | Stream Resolution | API |
+|---------|------------|-------------------|-----|
+| **Real-Debrid** | ✅ `/instantAvailability` | ✅ Magnet → Select → Unrestrict | api.real-debrid.com |
+| **TorBox** | ✅ `/checkcached` | ✅ Create torrent → Request DL | api.torbox.app |
+
+## Deployment
+
+### Vercel (recommended)
+```bash
+npm install --legacy-peer-deps
+vercel deploy --prod
+```
+
+**⚠️ Note**: Vercel's edge IPs are often blocked by Torrentio. For reliable streaming, host on a residential network or use a proxy/custom host.
+
+### Self-hosted (Tailscale)
+```bash
+npm install --legacy-peer-deps
+npm run build
+PORT=3001 node .next/standalone/server.js
+
+# Expose via Tailscale
+tailscale funnel 3001
+```
+
+### Local Dev
 ```bash
 npm install --legacy-peer-deps
 npm run dev     # starts on :3001
-npm run build   # production build
-npm start       # production server
 ```
 
-## Deploy
+## API
 
-Deploy to Vercel with one click. Add `NEXT_PUBLIC_APP_URL` env var to your production domain.
+### Health Check
+```
+GET /api/health
+→ { status: "ok", version: "2.1.0", features: {...}, cache: {...} }
+```
+
+### Stream Endpoint (auto-generated by config)
+```
+GET /api/stremio/{token}/stream/{type}/{id}.json
+→ { streams: [...], _meta: { total, resolved, providers, elapsed, cacheResults } }
+```
+
+### Manifest
+```
+GET /api/stremio/{token}/manifest.json
+→ Stremio add-on manifest
+```
+
+## Config UI
+
+Visit `https://stremio-link-sorter.vercel.app/configure` to:
+1. Add your provider manifest URLs (Torrentio, TorBox, Debridio, etc.)
+2. Set quality/language preferences
+3. Add debrid API keys for cache verification + auto-resolution
+4. Enable AI and choose your LLM provider
+5. Generate install URL → add to Stremio
+
+## Tech Stack
+
+- **Next.js 15** (App Router)
+- **TypeScript**
+- **Tailwind CSS v3**
+- **Google Gemini, OpenRouter, OpenAI, Anthropic** (LLM backends)
+- **Real-Debrid REST API** v1.0
+- **TorBox API** v1
+
+## License
+
+MIT — open source, no data collection, config stored in your browser only.

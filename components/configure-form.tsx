@@ -308,7 +308,9 @@ export default function ConfigureForm() {
             </div>
             <p className="text-muted text-sm mb-4">
               Actually check Real-Debrid and TorBox APIs to verify which streams are instantly cached. 
-              Cached streams get a <strong className="text-green-400">+180 point bonus</strong> and bypass torrent downloading.
+              Cached streams get a <strong className="text-green-400">+180 point bonus</strong> and are automatically 
+              <strong className="text-accent"> resolved to direct playable URLs</strong> (+200 extra). 
+              No torrenting — instant playback via debrid.
             </p>
             
             <button onClick={() => setShowApiKeys(!showApiKeys)}
@@ -399,31 +401,54 @@ export default function ConfigureForm() {
             {config.llm.enabled && (
               <div className="space-y-3 animate-in">
                 <div>
-                  <label className="text-sm text-muted block mb-1">Gemini API Key</label>
+                  <label className="text-sm text-muted block mb-1">LLM Provider</label>
+                  <select
+                    value={config.llm.provider || 'gemini'}
+                    onChange={e => setConfig(prev => ({ ...prev, llm: { ...prev.llm, provider: e.target.value as any, model: '' } }))}
+                    className="w-full bg-background border border-white/10 rounded px-3 py-2 text-sm focus:border-accent outline-none"
+                  >
+                    <option value="gemini">Google Gemini (free tier)</option>
+                    <option value="openrouter">OpenRouter (multi-model)</option>
+                    <option value="openai">OpenAI (GPT-4o-mini)</option>
+                    <option value="anthropic">Anthropic (Claude)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-sm text-muted block mb-1">API Key</label>
                   <input
                     type="password"
                     value={config.llm.apiKey}
                     onChange={e => setConfig(prev => ({ ...prev, llm: { ...prev.llm, apiKey: e.target.value } }))}
-                    placeholder="AIza..."
+                    placeholder={config.llm.provider === 'gemini' ? 'AIza...' : config.llm.provider === 'openrouter' ? 'sk-or-...' : 'sk-...'}
                     className="w-full bg-background border border-white/10 rounded px-3 py-2 text-sm font-mono focus:border-accent outline-none"
                   />
                   <p className="text-xs text-muted mt-1">
-                    Free at{' '}
-                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" 
-                      className="text-accent hover:underline">aistudio.google.com</a>
+                    {config.llm.provider === 'gemini' && <>Free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="text-accent hover:underline">aistudio.google.com</a></>}
+                    {config.llm.provider === 'openrouter' && <><a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-accent hover:underline">openrouter.ai/keys</a> — use any model</>}
+                    {config.llm.provider === 'openai' && <><a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer" className="text-accent hover:underline">platform.openai.com</a></>}
+                    {config.llm.provider === 'anthropic' && <><a href="https://console.anthropic.com/keys" target="_blank" rel="noreferrer" className="text-accent hover:underline">console.anthropic.com</a></>}
                   </p>
                 </div>
                 <div>
                   <label className="text-sm text-muted block mb-1">Model</label>
-                  <select 
+                  <input
+                    type="text"
                     value={config.llm.model}
                     onChange={e => setConfig(prev => ({ ...prev, llm: { ...prev.llm, model: e.target.value } }))}
-                    className="w-full bg-background border border-white/10 rounded px-3 py-2 text-sm focus:border-accent outline-none"
-                  >
-                    <option value="gemini-2.0-flash-lite">Gemini 2.0 Flash Lite (fastest/cheapest)</option>
-                    <option value="gemini-2.0-flash">Gemini 2.0 Flash (balanced)</option>
-                    <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (newer)</option>
-                  </select>
+                    placeholder={
+                      config.llm.provider === 'gemini' ? 'gemini-2.0-flash-lite' :
+                      config.llm.provider === 'openrouter' ? 'google/gemini-2.0-flash-lite' :
+                      config.llm.provider === 'openai' ? 'gpt-4o-mini' :
+                      'claude-3-haiku-20240307'
+                    }
+                    className="w-full bg-background border border-white/10 rounded px-3 py-2 text-sm font-mono focus:border-accent outline-none"
+                  />
+                  <p className="text-xs text-muted mt-1">
+                    {config.llm.provider === 'gemini' && 'Recommended: gemini-2.0-flash-lite (fast & free)'}
+                    {config.llm.provider === 'openrouter' && 'e.g. google/gemini-2.0-flash-lite, openai/gpt-4o-mini, anthropic/claude-3-haiku'}
+                    {config.llm.provider === 'openai' && 'Recommended: gpt-4o-mini (cheap & fast)'}
+                    {config.llm.provider === 'anthropic' && 'Recommended: claude-3-haiku-20240307'}
+                  </p>
                 </div>
               </div>
             )}
