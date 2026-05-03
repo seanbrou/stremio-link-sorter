@@ -6,6 +6,7 @@ import { llmRerank, llmSmartPick, selectLLMCandidates } from '@/lib/multi-llm';
 import { checkAllDebridCache } from '@/lib/debrid';
 import { resolveTopStreams } from '@/lib/resolve';
 import { getCachedStreams, setCachedStreams } from '@/lib/cache';
+import { offlineSmartPick } from '@/lib/smart-pick';
 import { ScoredStream, SorterConfig } from '@/lib/types';
 
 export async function OPTIONS() {
@@ -108,8 +109,15 @@ export async function GET(
           ranked = merged.streams;
         }
       }
+    } else if (config.smartPick && ranked.length > 0) {
+      // Offline Smart Pick: heuristic best-stream selection (no API key needed)
+      const pick = offlineSmartPick(ranked, config);
+      if (pick) {
+        bestPick = pick.stream;
+        bestPickExplanation = `🧠 ${pick.explanation}`;
+      }
     } else {
-      // No LLM — best pick is the top scored + resolved stream
+      // No LLM, no Smart Pick — best pick is the top scored + resolved stream
       bestPick = ranked.find(s => s._resolvedUrl) || ranked[0];
     }
 

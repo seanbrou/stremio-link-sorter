@@ -357,16 +357,14 @@ export default function ConfigureForm() {
                 <h2 className="text-xl font-semibold">AI Stream Selection</h2>
               </div>
               <div className="flex items-center gap-3">
-                {hasLLM && (
-                  <button onClick={() => setConfig(prev => ({ ...prev, smartPick: !prev.smartPick }))}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1 ${
-                      config.smartPick 
-                        ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' 
-                        : 'bg-background border border-white/10 text-muted'
-                    }`}>
-                    <Star className="w-3 h-3" /> Smart Pick {config.smartPick ? 'ON' : 'OFF'}
-                  </button>
-                )}
+                <button onClick={() => setConfig(prev => ({ ...prev, smartPick: !prev.smartPick }))}
+                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1 ${
+                    config.smartPick 
+                      ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' 
+                      : 'bg-background border border-white/10 text-muted'
+                  }`}>
+                  <Star className="w-3 h-3" /> Smart Pick {config.smartPick ? 'ON' : 'OFF'}
+                </button>
                 <button onClick={() => setConfig(prev => ({
                   ...prev, llm: { ...prev.llm, enabled: !prev.llm.enabled }
                 }))}
@@ -380,21 +378,24 @@ export default function ConfigureForm() {
               </div>
             </div>
             <p className="text-muted text-sm mb-4">
-              Uses Google Gemini to evaluate streams for quality, language match, and authenticity.
+              <strong>Smart Pick</strong> always works — with or without an AI key. Offline mode uses advanced heuristics. 
+              Add an LLM key for AI-powered reranking with deep quality analysis.
             </p>
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div className="bg-background rounded-lg p-3 border border-white/5">
                 <div className="flex items-center gap-1 text-yellow-400 mb-1">
                   <span className="text-sm font-medium">Standard Rerank</span>
+                  <span className="text-xs bg-accent/20 text-accent px-1.5 py-0.5 rounded">Needs AI key</span>
                 </div>
-                <p className="text-xs text-muted">AI scores all candidates. You pick from the ranked list in Stremio. Best for browsing options.</p>
+                <p className="text-xs text-muted">LLM scores all candidates. You pick from the ranked list in Stremio. Best for browsing options.</p>
               </div>
               <div className={`bg-background rounded-lg p-3 border ${config.smartPick ? 'border-yellow-500/30' : 'border-white/5'}`}>
                 <div className="flex items-center gap-1 text-yellow-400 mb-1">
                   <Star className="w-3 h-3" />
                   <span className="text-sm font-medium">Smart Pick</span>
+                  <span className="text-xs bg-green-500/20 text-green-400 px-1.5 py-0.5 rounded">No key needed</span>
                 </div>
-                <p className="text-xs text-muted">AI selects THE single best stream. You see one 👑 BEST pick in Stremio. One-click, no decisions.</p>
+                <p className="text-xs text-muted">Selects THE single best stream using quality, source, codec, seeds, size analysis. One-click, no decisions.</p>
               </div>
             </div>
             
