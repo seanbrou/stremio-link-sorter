@@ -84,13 +84,13 @@ export const PROVIDER_PRESETS: Record<string, { name: string; description: strin
   },
   torbox: {
     name: 'TorBox',
-    description: 'All-in-one debrid + streaming add-on. Supports Usenet too.',
-    urlPlaceholder: 'https://stremio.torbox.app/ABCDEFGH/manifest.json',
+    description: 'Debrid service with built-in Stremio add-on. Configure at torbox.app/settings first, then paste your personal manifest URL.',
+    urlPlaceholder: 'https://stremio.torbox.app/YOUR_KEY/manifest.json',
   },
   debridio: {
     name: 'Debridio',
-    description: 'Alternative debrid stream provider.',
-    urlPlaceholder: 'https://debridio.vercel.app/manifest.json',
+    description: 'Paid scraper add-on ($9.99/yr). Configure at debridio.com with API key first, then paste your personal manifest URL.',
+    urlPlaceholder: 'https://debridio.adobotec.com/YOUR_KEY/manifest.json',
   },
   comet: {
     name: 'Comet',
@@ -112,7 +112,7 @@ export const PROVIDER_PRESETS: Record<string, { name: string; description: strin
 export const DEFAULT_CONFIG: SorterConfig = {
   v: 2,
   providers: [
-    { name: 'Torrentio', url: '', priority: 1 },
+    { name: 'Torrentio', url: 'https://torrentio.strem.fun/manifest.json', priority: 1 },
     { name: 'TorBox', url: '', priority: 2 },
     { name: 'Debridio', url: '', priority: 3 },
   ],

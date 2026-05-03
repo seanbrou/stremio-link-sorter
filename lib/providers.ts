@@ -6,6 +6,9 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+// Browser-mimicking User-Agent to avoid VPS/datacenter blocks
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 // Derive stream endpoint from manifest URL
 export function getStreamUrl(manifestUrl: string, type: string, id: string): string {
   const base = manifestUrl.replace(/\/manifest\.json$/, '').replace(/\/$/, '');
@@ -27,7 +30,10 @@ export async function fetchProviderStreams(
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     
     const res = await fetch(url, {
-      headers: { Accept: 'application/json' },
+      headers: { 
+        Accept: 'application/json',
+        'User-Agent': BROWSER_UA,
+      },
       signal: controller.signal,
     });
     clearTimeout(timeout);
