@@ -1,24 +1,22 @@
 import { SorterConfig, DEFAULT_CONFIG } from './types';
 
-// Encode config to base64url token for use in Stremio addon URL
 export function encodeConfig(config: SorterConfig): string {
   const json = JSON.stringify(config);
   return Buffer.from(json).toString('base64url');
 }
 
-// Decode config from token
 export function decodeConfig(token: string): SorterConfig | null {
   try {
     const json = Buffer.from(token, 'base64url').toString('utf-8');
     const config = JSON.parse(json) as SorterConfig;
     if (!validateConfig(config)) return null;
-    return config;
+    // Migrate v1 -> v2
+    return migrateConfig(config);
   } catch {
     return null;
   }
 }
 
-// Validate config structure
 function validateConfig(config: unknown): config is SorterConfig {
   if (!config || typeof config !== 'object') return false;
   const c = config as SorterConfig;
@@ -26,7 +24,17 @@ function validateConfig(config: unknown): config is SorterConfig {
   return true;
 }
 
-// Merge partial config with defaults
+// Migrate v1 configs to v2 (adds new fields)
+function migrateConfig(config: SorterConfig): SorterConfig {
+  const c = config as any;
+  if (c.smartPick === undefined) c.smartPick = false;
+  if (c.debrid) {
+    if (c.debrid.realDebridApiKey === undefined) c.debrid.realDebridApiKey = '';
+    if (c.debrid.torboxApiKey === undefined) c.debrid.torboxApiKey = '';
+  }
+  return c;
+}
+
 export function mergeConfig(partial: Partial<SorterConfig>): SorterConfig {
   return {
     ...DEFAULT_CONFIG,
@@ -39,6 +47,7 @@ export function mergeConfig(partial: Partial<SorterConfig>): SorterConfig {
     languages: partial.languages || DEFAULT_CONFIG.languages,
     codecs: partial.codecs || DEFAULT_CONFIG.codecs,
     exclude: partial.exclude || DEFAULT_CONFIG.exclude,
+    smartPick: partial.smartPick ?? DEFAULT_CONFIG.smartPick,
     llm: { ...DEFAULT_CONFIG.llm, ...partial.llm },
     debrid: { ...DEFAULT_CONFIG.debrid, ...partial.debrid },
   };

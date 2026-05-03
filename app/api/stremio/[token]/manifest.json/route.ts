@@ -20,17 +20,19 @@ export async function GET(
     });
   }
 
-  // Determine which content types this addon supports based on providers
-  // Default to movie + series (most common for stream addons)
-  const types = ['movie', 'series'];
+  const providerNames = config.providers.filter(p => p.url).map(p => p.name).join(', ') || 'Torrentio, TorBox, Debridio';
+  const features: string[] = [];
+  if (config.smartPick && config.llm.enabled) features.push('🤖 Smart Pick');
+  else if (config.llm.enabled) features.push('🤖 AI-ranked');
+  if (config.debrid.realDebridApiKey || config.debrid.torboxApiKey) features.push('⚡ Cache verified');
 
   const manifest = {
     id: 'com.streamsorter.addon',
-    version: '1.0.0',
-    name: `StreamSorter${config.llm.enabled ? ' AI' : ''}`,
-    description: `Intelligently sorts streams from ${config.providers.filter(p => p.url).map(p => p.name).join(', ') || 'Torrentio, TorBox, Debridio'} — ranked by quality, language, source, and cache status${config.llm.enabled ? ' with LLM verification' : ''}`,
+    version: '2.0.0',
+    name: `StreamSorter${features.length ? ' ' + features.join(' ') : ''}`,
+    description: `Intelligently sorts streams from ${providerNames} — ranked by quality, language, source, codec, seeds, and verified debrid cache status${config.llm.enabled ? ', with AI-powered' + (config.smartPick ? ' best stream selection' : ' reranking') : ''}.`,
     resources: ['stream'],
-    types,
+    types: ['movie', 'series'],
     idPrefixes: ['tt', 'kitsu'],
     catalogs: [],
     behaviorHints: {

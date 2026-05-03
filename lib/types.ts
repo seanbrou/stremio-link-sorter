@@ -14,6 +14,8 @@ export interface LLMConfig {
 
 export interface DebridConfig {
   prioritizeCached: boolean;
+  realDebridApiKey: string;
+  torboxApiKey: string;
 }
 
 export interface SorterConfig {
@@ -25,6 +27,7 @@ export interface SorterConfig {
   exclude: string[];
   maxResults: number;
   deduplicate: boolean;
+  smartPick: boolean; // LLM selects THE single best stream
   llm: LLMConfig;
   debrid: DebridConfig;
 }
@@ -51,6 +54,7 @@ export interface ScoredStream extends StreamObject {
   _finalScore: number;
   _flags: string[];
   _cached: boolean;
+  _cachedOn: string[];
 }
 
 export interface LLMResult {
@@ -60,10 +64,48 @@ export interface LLMResult {
     reason: string;
     flags: string[];
   }[];
+  bestPick?: {
+    candidateId: number;
+    explanation: string;
+  };
 }
 
+// Provider presets — common manifest URLs users use
+export const PROVIDER_PRESETS: Record<string, { name: string; description: string; urlPlaceholder: string }> = {
+  torrentio: {
+    name: 'Torrentio',
+    description: 'The most popular Stremio stream add-on. Supports Real-Debrid, AllDebrid, Premiumize.',
+    urlPlaceholder: 'https://torrentio.strem.fun/ABCDEFGH/manifest.json',
+  },
+  torbox: {
+    name: 'TorBox',
+    description: 'All-in-one debrid + streaming add-on. Supports Usenet too.',
+    urlPlaceholder: 'https://stremio.torbox.app/ABCDEFGH/manifest.json',
+  },
+  debridio: {
+    name: 'Debridio',
+    description: 'Alternative debrid stream provider.',
+    urlPlaceholder: 'https://debridio.vercel.app/manifest.json',
+  },
+  comet: {
+    name: 'Comet',
+    description: 'Fast debrid-backed stream add-on.',
+    urlPlaceholder: 'https://comet.elfhosted.com/ABCDEFGH/manifest.json',
+  },
+  mediafusion: {
+    name: 'MediaFusion',
+    description: 'Multi-source aggregator with Real-Debrid support.',
+    urlPlaceholder: 'https://mediafusion.elfhosted.com/ABCDEFGH/manifest.json',
+  },
+  aiostreams: {
+    name: 'AIOStreams',
+    description: 'All-in-one stream aggregator add-on.',
+    urlPlaceholder: 'https://aiostreams.elfhosted.com/ABCDEFGH/manifest.json',
+  },
+};
+
 export const DEFAULT_CONFIG: SorterConfig = {
-  v: 1,
+  v: 2,
   providers: [
     { name: 'Torrentio', url: '', priority: 1 },
     { name: 'TorBox', url: '', priority: 2 },
@@ -75,6 +117,7 @@ export const DEFAULT_CONFIG: SorterConfig = {
   exclude: ['CAM', 'TS', 'HDCAM'],
   maxResults: 30,
   deduplicate: true,
+  smartPick: false,
   llm: {
     enabled: false,
     apiKey: '',
@@ -82,5 +125,7 @@ export const DEFAULT_CONFIG: SorterConfig = {
   },
   debrid: {
     prioritizeCached: true,
+    realDebridApiKey: '',
+    torboxApiKey: '',
   },
 };

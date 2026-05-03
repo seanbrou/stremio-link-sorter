@@ -7,7 +7,7 @@ export function scoreStream(
   providerName: string,
   providerPriority: number,
   config: SorterConfig,
-  isCached: boolean = false
+  cachedOn: string[] = []
 ): ScoredStream {
   const filename = stream.behaviorHints?.filename || stream.name || stream.title || '';
   const name = stream.name || stream.title || '';
@@ -18,12 +18,12 @@ export function scoreStream(
 
   // ===== QUALITY SCORING =====
   const qIdx = config.qualities.indexOf(meta.quality);
-  if (qIdx === 0) score += 300;        // 4K first choice
-  else if (qIdx === 1) score += 200;   // 1080p
-  else if (qIdx === 2) score += 120;   // 720p
-  else if (qIdx === 3) score += 60;    // 480p
-  else if (qIdx >= 4) score += 30;     // lower quality but listed
-  else score += 10;                     // unknown quality
+  if (qIdx === 0) score += 300;
+  else if (qIdx === 1) score += 200;
+  else if (qIdx === 2) score += 120;
+  else if (qIdx === 3) score += 60;
+  else if (qIdx >= 4) score += 30;
+  else score += 10;
 
   // ===== SOURCE TYPE =====
   const sourceScores: Record<string, number> = {
@@ -32,7 +32,6 @@ export function scoreStream(
   };
   score += sourceScores[meta.source] || 0;
   
-  // Excluded sources get massive penalty
   for (const excl of config.exclude) {
     if (meta.source.toLowerCase() === excl.toLowerCase()) {
       score -= 500;
@@ -50,7 +49,7 @@ export function scoreStream(
   else if (cIdx === 1) score += 60;
   else if (cIdx === 2) score += 35;
   else if (cIdx >= 3) score += 15;
-  else score += 5; // unknown codec
+  else score += 5;
 
   // ===== HDR =====
   if (meta.hdr === 'DV') score += 60;
@@ -59,11 +58,11 @@ export function scoreStream(
 
   // ===== LANGUAGE =====
   if (meta.language === 'multi') {
-    score += 100; // multi-audio is great
+    score += 100;
   } else if (config.languages.includes(meta.language)) {
     score += 80;
   } else if (meta.language !== 'unknown') {
-    score -= 100; // wrong language
+    score -= 100;
     flags.push(`language_mismatch:${meta.language}`);
   }
 
@@ -79,18 +78,21 @@ export function scoreStream(
     }
   }
 
-  // ===== DEBRID / CACHED =====
-  if (isCached && config.debrid.prioritizeCached) {
-    score += 150;
-    flags.push('cached');
+  // ===== DEBRID CACHE (from real API calls) =====
+  if (cachedOn.length > 0 && config.debrid.prioritizeCached) {
+    // Big bonus for verified cached streams
+    score += 180;
+    for (const svc of cachedOn) {
+      flags.push(`cached:${svc}`);
+    }
   }
-  if (meta.cached) {
-    score += 20;
-    flags.push('cached_indicator');
+  // Fallback: cached indicators in name (RD+, TB+, ⚡)
+  if (meta.cached && cachedOn.length === 0) {
+    score += 30;
+    flags.push('cache_indicator');
   }
 
   // ===== PROVIDER PRIORITY =====
-  // priority 1 = highest preference
   if (providerPriority === 1) score += 50;
   else if (providerPriority === 2) score += 30;
   else if (providerPriority === 3) score += 15;
@@ -130,7 +132,8 @@ export function scoreStream(
     _deterministicScore: score,
     _finalScore: score,
     _flags: flags,
-    _cached: isCached || meta.cached,
+    _cached: cachedOn.length > 0 || meta.cached,
+    _cachedOn: cachedOn,
   };
 }
 
@@ -140,7 +143,8 @@ export function deduplicateStreams(streams: ScoredStream[]): ScoredStream[] {
   const result: ScoredStream[] = [];
   
   for (const s of streams) {
-    const key = s.infoHash?.toLowerCase() || s.url || s.externalUrl || JSON.stringify(s);
+    const key = s.infoHash?.toLowerCase() || s.url || s.externalUrl || 
+                `${s.name || ''}|${s._providerName}`;
     if (!seen.has(key)) {
       seen.add(key);
       result.push(s);
@@ -154,16 +158,20 @@ export function deduplicateStreams(streams: ScoredStream[]): ScoredStream[] {
 export function rankStreams(
   allResults: { streams: StreamObject[]; provider: string; priority: number }[],
   config: SorterConfig,
-  cachedHashes?: Set<string>
+  cacheResults?: Map<string, Set<string>>
 ): ScoredStream[] {
   let scored: ScoredStream[] = [];
   
   for (const result of allResults) {
     for (const stream of result.streams) {
-      const isCached = stream.infoHash 
-        ? cachedHashes?.has(stream.infoHash.toLowerCase()) ?? false 
-        : false;
-      const s = scoreStream(stream, result.provider, result.priority, config, isCached);
+      const cachedOn: string[] = [];
+      if (stream.infoHash && cacheResults) {
+        const hash = stream.infoHash.toLowerCase();
+        for (const [svc, hashes] of cacheResults) {
+          if (hashes.has(hash)) cachedOn.push(svc);
+        }
+      }
+      const s = scoreStream(stream, result.provider, result.priority, config, cachedOn);
       scored.push(s);
     }
   }
@@ -180,10 +188,11 @@ export function rankStreams(
 // Merge LLM scores with deterministic scores
 export function mergeLLMScores(
   streams: ScoredStream[],
-  llmResults: { rankings: { candidateId: number; score: number; reason: string; flags: string[] }[] }
-): ScoredStream[] {
+  llmResults: { rankings?: { candidateId: number; score: number; reason: string; flags: string[] }[]; bestPick?: { candidateId: number; explanation: string } }
+): { streams: ScoredStream[]; bestPick?: ScoredStream; bestPickExplanation?: string } {
+  const rankings = llmResults.rankings || [];
   const rankingMap = new Map<number, { score: number; flags: string[] }>();
-  for (const r of llmResults.rankings) {
+  for (const r of rankings) {
     rankingMap.set(r.candidateId, { score: r.score, flags: r.flags });
   }
   
@@ -191,8 +200,6 @@ export function mergeLLMScores(
     const llm = rankingMap.get(i);
     if (llm) {
       streams[i]._llmScore = llm.score;
-      // Weight: 40% deterministic, 60% LLM (but LLM score is 0-100, deterministic is much larger)
-      // Normalize: LLM score gets scaled up to match deterministic range
       streams[i]._finalScore = streams[i]._deterministicScore * 0.35 + (llm.score / 100) * 600;
       
       // Apply LLM flag penalties
@@ -214,5 +221,21 @@ export function mergeLLMScores(
   }
   
   streams.sort((a, b) => b._finalScore - a._finalScore);
-  return streams;
+
+  // Smart Pick: the LLM explicitly chose the single best stream
+  let bestPick: ScoredStream | undefined;
+  let bestPickExplanation: string | undefined;
+  if (llmResults.bestPick && streams.length > 0) {
+    const pickIdx = llmResults.bestPick.candidateId;
+    if (pickIdx >= 0 && pickIdx < streams.length) {
+      bestPick = streams[pickIdx];
+      bestPickExplanation = llmResults.bestPick.explanation;
+    }
+  }
+  // Fallback: if no explicit bestPick, use the top-ranked stream
+  if (!bestPick && streams.length > 0) {
+    bestPick = streams[0];
+  }
+  
+  return { streams, bestPick, bestPickExplanation };
 }
