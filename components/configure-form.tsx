@@ -412,6 +412,7 @@ export default function ConfigureForm() {
                     <option value="openrouter">OpenRouter (multi-model)</option>
                     <option value="openai">OpenAI (GPT-4o-mini)</option>
                     <option value="anthropic">Anthropic (Claude)</option>
+                    <option value="opencode-go">OpenCode Go (your sub)</option>
                   </select>
                 </div>
                 <div>
@@ -420,7 +421,7 @@ export default function ConfigureForm() {
                     type="password"
                     value={config.llm.apiKey}
                     onChange={e => setConfig(prev => ({ ...prev, llm: { ...prev.llm, apiKey: e.target.value } }))}
-                    placeholder={config.llm.provider === 'gemini' ? 'AIza...' : config.llm.provider === 'openrouter' ? 'sk-or-...' : 'sk-...'}
+                    placeholder={config.llm.provider === 'gemini' ? 'AIza...' : config.llm.provider === 'openrouter' ? 'sk-or-...' : config.llm.provider === 'opencode-go' ? '(auto-loaded from env)' : 'sk-...'}
                     className="w-full bg-background border border-white/10 rounded px-3 py-2 text-sm font-mono focus:border-accent outline-none"
                   />
                   <p className="text-xs text-muted mt-1">
@@ -428,6 +429,7 @@ export default function ConfigureForm() {
                     {config.llm.provider === 'openrouter' && <><a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-accent hover:underline">openrouter.ai/keys</a> — use any model</>}
                     {config.llm.provider === 'openai' && <><a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer" className="text-accent hover:underline">platform.openai.com</a></>}
                     {config.llm.provider === 'anthropic' && <><a href="https://console.anthropic.com/keys" target="_blank" rel="noreferrer" className="text-accent hover:underline">console.anthropic.com</a></>}
+                    {config.llm.provider === 'opencode-go' && <>Uses your existing OpenCode Go subscription — no extra key needed.</>}
                   </p>
                 </div>
                 <div>

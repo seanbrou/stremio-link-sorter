@@ -103,6 +103,35 @@ async function anthropicGenerate(modelName: string, apiKey: string, prompt: stri
   return data.content?.[0]?.text || '';
 }
 
+// ===== OPENCODE GO (OpenAI-compatible) =====
+
+async function opencodeGoGenerate(modelName: string, apiKey: string, prompt: string): Promise<string> {
+  const baseUrl = process.env.OPENCODE_GO_BASE_URL || 'https://opencode.ai/zen/go/v1';
+  const res = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: modelName,
+      messages: [
+        { role: 'system', content: 'You are an expert stream quality evaluator. Respond with ONLY valid JSON, no markdown.' },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.15,
+      max_tokens: 8192,
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`OpenCode Go: ${res.status} ${text.substring(0, 200)}`);
+  }
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
 // ===== UNIFIED CALL =====
 
 const PROVIDER_HANDLERS: Record<LLMProvider, (model: string, key: string, prompt: string) => Promise<string>> = {
@@ -110,6 +139,7 @@ const PROVIDER_HANDLERS: Record<LLMProvider, (model: string, key: string, prompt
   openrouter: openrouterGenerate,
   openai: openaiGenerate,
   anthropic: anthropicGenerate,
+  'opencode-go': opencodeGoGenerate,
 };
 
 const DEFAULT_MODELS: Record<LLMProvider, string> = {
@@ -117,6 +147,7 @@ const DEFAULT_MODELS: Record<LLMProvider, string> = {
   openrouter: 'google/gemini-2.0-flash-lite',
   openai: 'gpt-4o-mini',
   anthropic: 'claude-3-haiku-20240307',
+  'opencode-go': 'qwen3.6-plus',
 };
 
 // ===== PROMPT BUILDING =====
@@ -193,7 +224,14 @@ async function callLLM(prompt: string, llmConfig: LLMConfig): Promise<string> {
   const model = llmConfig.model || DEFAULT_MODELS[llmConfig.provider] || 'gemini-2.0-flash-lite';
   const handler = PROVIDER_HANDLERS[llmConfig.provider];
   if (!handler) throw new Error(`Unknown LLM provider: ${llmConfig.provider}`);
-  return handler(model, llmConfig.apiKey, prompt);
+  
+  // Auto-load API key from env for opencode-go
+  let apiKey = llmConfig.apiKey;
+  if (llmConfig.provider === 'opencode-go' && !apiKey) {
+    apiKey = process.env.OPENCODE_GO_API_KEY || '';
+  }
+  
+  return handler(model, apiKey, prompt);
 }
 
 function parseResponse(text: string): LLMResult | null {

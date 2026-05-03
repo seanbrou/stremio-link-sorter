@@ -6,7 +6,7 @@ export interface ProviderConfig {
   priority: number; // 1 = highest
 }
 
-export type LLMProvider = 'gemini' | 'openrouter' | 'openai' | 'anthropic';
+export type LLMProvider = 'gemini' | 'openrouter' | 'openai' | 'anthropic' | 'opencode-go';
 
 export interface LLMConfig {
   enabled: boolean;
